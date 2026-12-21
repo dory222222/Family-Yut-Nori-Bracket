@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>가족 윷놀이 대진표</title>
+<meta name="claude:search" content="명절 가족 윷놀이 토너먼트 대진표를 만들고 기록하는 페이지. 가족 그룹과 구성원을 등록하고, 참가자를 골라 자리를 뽑은 뒤 승자를 눌러 다음 라운드로 올린다. 대회와 별개로 두 사람의 1:1 대결도 기록한다. 말 4개씩을 눌러 옮기는 윷놀이 말판으로 진행 상황을 함께 본다. 결과가 저장되고 개인별·가족별 우승 횟수와 승률, 상대 전적 통계를 본다. 토너먼트 브래킷, 대진표 생성기.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* 쪽빛 바탕에 단청 붉은색 강조, 가족 그룹은 오방색 점으로 구분. 한 열 레이아웃, 대진표만 가로 스크롤 */
+:root{--bg:#f2f4f3;--surface:#fff;--ink:#1b2333;--muted:#657084;--line:#d8dde4;--brand:#1f3f7a;--accent:#c23b2e;--win:#1d7a4f;
+--display:"Do Hyeon","IBM Plex Sans KR",sans-serif;--body:"IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12151c;--surface:#1b202b;--ink:#e8ebf1;--muted:#98a2b3;--line:#2d3545;--brand:#8fb0ee;--accent:#ef7a6b;--win:#5ec795;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#12151c;--surface:#1b202b;--ink:#e8ebf1;--muted:#98a2b3;--line:#2d3545;--brand:#8fb0ee;--accent:#ef7a6b;--win:#5ec795;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 var(--body)}
+h1,h2,h3{font-family:var(--display);font-weight:400;margin:0;text-wrap:balance}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.wrap{max-width:980px;margin:0 auto;padding:16px}
+header.top{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;padding:8px 0 14px;border-bottom:2px solid var(--brand)}
+.logo{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)}
+.logo h1{font-size:26px;line-height:1.1}
+.sticks{display:flex;gap:3px}
+.sticks i{width:7px;height:26px;border-radius:4px;background:var(--brand);display:block}
+.sticks i:nth-child(2){transform:rotate(8deg)}
+.sticks i:nth-child(3){background:var(--accent);transform:rotate(-6deg)}
+nav{display:flex;flex-wrap:wrap;gap:6px;margin-left:auto}
+nav a{padding:7px 12px;border-radius:999px;text-decoration:none;color:var(--muted);font-weight:500}
+nav a.on{background:var(--brand);color:var(--bg)}
+.note{margin:12px 0 0;padding:9px 12px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--muted);font-size:14px}
+#view{padding:18px 0 60px;display:flex;flex-direction:column;gap:18px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.grow{flex:1 1 160px;min-width:0}
+h2{font-size:22px}
+h3{font-size:17px}
+.muted{color:var(--muted);font-size:14px}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:9px 14px;cursor:pointer;min-height:42px}
+.btn:hover{border-color:var(--brand)}
+.btn.pri{background:var(--brand);border-color:var(--brand);color:var(--bg);font-weight:700}
+.btn.red{color:var(--accent)}
+.btn.sm{padding:5px 10px;min-height:34px;font-size:14px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+input[type=text],input[type=date],input[type=password],select{border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:9px 10px;min-height:42px;min-width:0}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--muted)}
+.dot{width:10px;height:10px;border-radius:50%;flex:none;display:inline-block}
+.pill{font-size:12px;padding:2px 9px;border-radius:999px;border:1px solid var(--line);white-space:nowrap}
+.pill.draw{color:var(--muted)}
+.pill.play{color:var(--brand);border-color:var(--brand)}
+.pill.done{color:var(--win);border-color:var(--win)}
+.list{display:flex;flex-direction:column;gap:10px}
+a.tour{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;text-decoration:none;color:inherit}
+a.tour:hover b{color:var(--brand)}
+a.tour b{font-family:var(--display);font-weight:400;font-size:19px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);border-radius:999px;padding:6px 12px;background:var(--surface);cursor:pointer;min-height:38px}
+.chip.on{border-color:var(--brand);background:color-mix(in srgb,var(--brand) 14%,var(--surface));font-weight:700}
+.chip input{position:absolute;opacity:0;pointer-events:none}
+.mrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:7px 0;border-top:1px solid var(--line)}
+.bracket{display:flex;gap:18px;overflow-x:auto;padding:4px 2px 10px}
+.round{display:flex;flex-direction:column;flex:1 0 172px;min-width:172px;gap:10px}
+.round h3{color:var(--muted);font-size:15px}
+.ms{display:flex;flex-direction:column;justify-content:space-around;flex:1;gap:12px}
+.match{border:1px solid var(--line);border-radius:9px;background:var(--surface);overflow:hidden}
+.pl{display:flex;align-items:center;gap:8px;padding:8px 10px;width:100%;border:0;background:none;text-align:left;min-height:44px}
+.pl+.pl{border-top:1px solid var(--line)}
+.pl .nm{flex:1;min-width:0;overflow-wrap:anywhere;line-height:1.25}
+.pl small{display:block;color:var(--muted);font-size:12px;font-weight:400}
+button.pl{cursor:pointer}
+button.pl:hover{background:color-mix(in srgb,var(--brand) 9%,transparent)}
+.pl.win{font-weight:700;background:color-mix(in srgb,var(--win) 15%,transparent)}
+.pl.win::after{content:"승";font-size:12px;color:var(--win);border:1px solid var(--win);border-radius:4px;padding:0 5px}
+.pl.lose .nm{color:var(--muted);text-decoration:line-through}
+.pl.empty{color:var(--muted);font-size:14px}
+.pl.sel{outline:2px solid var(--accent);outline-offset:-2px}
+.champ{border-color:var(--win);display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px}
+.champ strong{font-family:var(--display);font-weight:400;font-size:28px}
+.drawbox{border:2px dashed var(--brand)}
+.roll{font-family:var(--display);font-size:34px;min-height:52px;display:flex;align-items:center;gap:10px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.tile b{display:block;font-family:var(--display);font-weight:400;font-size:28px;line-height:1.2;overflow-wrap:anywhere}
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{font-size:13px;color:var(--muted);font-weight:500}
+.steps{margin:8px 0 0;padding-left:20px}
+.yut{width:100%;max-width:520px;margin:0 auto;display:block;touch-action:manipulation}
+.yut .ln{stroke:var(--muted);stroke-width:.5;fill:none}
+.yut .st{cursor:pointer;outline:none}
+.yut .base{fill:var(--surface);stroke:var(--ink);stroke-width:.6}
+.yut .big .base{stroke-width:1.1}
+.yut .st:focus-visible .base{stroke:var(--brand);stroke-width:1.6}
+.yut .st:hover .base{stroke:var(--brand)}
+.yut .pc0{fill:var(--brand)}.yut .pc1{fill:var(--accent)}
+.yut .sel .pc{stroke:var(--ink);stroke-width:1.3}
+.yut text{font-family:var(--body);font-weight:700;text-anchor:middle;dominant-baseline:central;pointer-events:none}
+.yut .cnt{fill:var(--bg);font-size:5px}
+.yut .lbl{fill:var(--muted);font-size:3.6px;font-weight:500}
+.side{flex:1 1 200px;display:flex;flex-direction:column;gap:8px}
+.side.p0{border-top:4px solid var(--brand)}.side.p1{border-top:4px solid var(--accent)}
+.mal{width:40px;height:40px;border-radius:50%;border:0;color:var(--bg);font-weight:700;cursor:pointer}
+.mal.p0{background:var(--brand)}.mal.p1{background:var(--accent)}
+.side.now{box-shadow:0 0 0 2px var(--ink)}
+.mal.on{outline:3px solid var(--ink);outline-offset:2px}
+#toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;font-size:14px;max-width:90vw;display:none;z-index:5}
+</style>
+<div class="wrap">
+  <header class="top">
+    <a class="logo" href="#home"><span class="sticks" aria-hidden="true"><i></i><i></i><i></i></span><h1>가족 윷놀이 대진표</h1></a>
+    <nav id="nav">
+      <a href="#home" data-r="home">대회</a>
+      <a href="#duel" data-r="duel">1:1</a>
+      <a href="#board" data-r="board">말판</a>
+      <a href="#members" data-r="members">가족 명단</a>
+      <a href="#stats" data-r="stats">통계</a>
+    </nav>
+  </header>
+  <div id="banner"></div>
+  <main id="view"><p class="muted">불러오는 중입니다.</p></main>
+</div>
+<div id="toast" role="status"></div>
+
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script>
+"use strict";
+const FB={apiKey:"AIzaSyCYft6WCMItv70HJYJ02IntNeL8F03jnyo",authDomain:"family-yut-nori-bracket-64085.firebaseapp.com",projectId:"family-yut-nori-bracket-64085",storageBucket:"family-yut-nori-bracket-64085.firebasestorage.app",messagingSenderId:"622406292785",appId:"1:622406292785:web:8e2cccffefa01d0d154c10"};
+let auth=null,uidNow=null,canEdit=false,authReady=false,authFail=false,unlockBusy=false;
+const COLS=["groups","members","tours","duels","boards"];
+const COLORS=["#c23b2e","#2f5fb3","#d49a1a","#2e8b6a","#7a4fb3","#6b7485"];
+const S={groups:{},members:{},tours:{},duels:{},boards:{}};
+const LS="yut-bracket-v1";
+let mode="loading", db=null, stale=false, dead=false, got={}, pending=false;
+let draft=null, duel=null, editing=null, armed=null, armTimer=null, selSeat=null, rolling=false, h2hId="", statScope="all", bsel=null, bdraft=null;
+const view=document.getElementById("view");
+
+/* ---------- 작은 도구 ---------- */
+function h(tag,attrs,...kids){
+  const e=document.createElement(tag);let val;
+  for(const k in attrs||{}){const v=attrs[k];if(v==null||v===false)continue;
+    if(k==="class")e.className=v;else if(k==="text")e.textContent=v;
+    else if(k==="value")val=v;else if(k==="checked")e.checked=!!v;else if(k==="disabled")e.disabled=true;
+    else if(k.startsWith("on"))e.addEventListener(k.slice(2),v);
+    else if(k==="style")e.style.cssText=v;else e.setAttribute(k,v===true?"":v);}
+  for(const c of kids.flat(3)){if(c==null||c===false)continue;e.append(c.nodeType?c:document.createTextNode(String(c)));}
+  if(val!==undefined)e.value=val;
+  return e;
+}
+const uid=()=>Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-3);
+const clone=o=>JSON.parse(JSON.stringify(o));
+let toastTimer;
+function toast(msg){const t=document.getElementById("toast");t.textContent=msg;t.style.display="block";clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.style.display="none",3500);}
+function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+const today=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");};
+function guessTitle(){const d=new Date(),m=d.getMonth()+1,y=d.getFullYear();if(m<=2)return y+" 설날";if(m<=10)return y+" 추석";return (y+1)+" 설날";}
+const byName=(a,b)=>String(a.name).localeCompare(String(b.name),"ko");
+const groupsSorted=()=>Object.values(S.groups).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
+const membersOf=gid=>Object.values(S.members).filter(m=>m.groupId===gid).sort(byName);
+const mName=id=>(S.members[id]&&S.members[id].name)||"(삭제된 사람)";
+const mGroup=id=>{const m=S.members[id];return m?S.groups[m.groupId]:null;};
+const dot=g=>h("span",{class:"dot",style:"background:"+((g&&COLORS.includes(g.color))?g.color:"#6b7485")});
+function arm(key,fn){if(armed===key){armed=null;clearTimeout(armTimer);fn();return;}armed=key;clearTimeout(armTimer);armTimer=setTimeout(()=>{armed=null;render();},3500);render();}
+
+/* ---------- 저장 ---------- */
+function loadLocal(){try{const d=JSON.parse(localStorage.getItem(LS)||"{}");for(const c of COLS)S[c]=d[c]||{};}catch(e){}}
+function saveLocal(){try{localStorage.setItem(LS,JSON.stringify(S));}catch(e){toast("이 브라우저에 저장하지 못했습니다.");}}
+const queue={};
+function persist(col,id){
+  if(mode==="local"){saveLocal();return;}
+  if(mode!=="db"||dead)return;
+  const path=col+"/"+id,body=S[col][id]?clone(S[col][id]):null;
+  let ref;try{ref=db.doc(path);}catch(e){toast("저장 경로가 올바르지 않습니다.");return;}
+  queue[path]=(queue[path]||Promise.resolve()).then(()=>body?ref.set(body):ref.delete()).catch(e=>{
+    const c=e&&e.code;
+    toast(c==="permission-denied"?"저장 권한이 없습니다. 가족 비밀번호를 다시 확인해 주세요.":c==="resource-exhausted"?"저장 공간이 가득 찼습니다. 오래된 대회를 지워 주세요.":"저장하지 못했습니다. 잠시 뒤 다시 눌러 주세요.");
+  });
+}
+function put(col,obj){if(!canWrite())return false;S[col][obj.id]=obj;persist(col,obj.id);return true;}
+function del(col,id){if(!canWrite())return false;delete S[col][id];persist(col,id);return true;}
+
+async function init(){
+  addEventListener("hashchange",()=>{editing=null;selSeat=null;armed=null;bsel=null;render();});
+  document.addEventListener("focusout",()=>{if(pending)setTimeout(()=>{if(pending&&!typing())render();},0);});
+  if(!window.firebase){mode="local";loadLocal();render();return;}
+  render();
+  try{firebase.initializeApp(FB);db=firebase.firestore();auth=firebase.auth();}catch(e){mode="local";loadLocal();render();return;}
+  const timer=setTimeout(()=>{stale=true;render();},10000);
+  for(const c of COLS){
+    db.collection(c).onSnapshot({includeMetadataChanges:true},snap=>{
+      const o={};
+      for(const doc of snap.docs){if(doc.exists===false)continue;const v=doc.data();if(v){o[doc.id]=clone(v);o[doc.id].id=doc.id;}}
+      S[c]=o;got[c]=true;
+      if(COLS.every(x=>got[x])){
+        mode="db";
+        if(!snap.metadata||!snap.metadata.fromCache){clearTimeout(timer);stale=false;}
+        softRender();
+      }
+    },()=>{clearTimeout(timer);stale=false;dead=true;if(mode!=="db")mode="db";render();});
+  }
+  auth.onAuthStateChanged(async u=>{
+    if(!u){auth.signInAnonymously().catch(()=>{authFail=true;softRender();});return;}
+    uidNow=u.uid;
+    try{const d=await db.doc("editors/"+u.uid).get();canEdit=d.exists;}catch(e){canEdit=false;}
+    authReady=true;softRender();
+  });
+}
+async function unlock(){
+  const i=document.getElementById("pw"),v=i?i.value:"";
+  if(!v||!uidNow||unlockBusy)return;
+  unlockBusy=true;
+  try{await db.doc("editors/"+uidNow).set({code:v});canEdit=true;toast("이 기기에서 기록을 수정할 수 있습니다.");}
+  catch(e){toast(e&&e.code==="permission-denied"?"비밀번호가 맞지 않습니다.":"확인하지 못했습니다. 잠시 뒤 다시 시도해 주세요.");}
+  unlockBusy=false;render();
+}
+function canWrite(){
+  if(mode==="db"&&!canEdit){toast("보기 전용입니다. 위에서 가족 비밀번호를 입력하면 수정할 수 있습니다.");return false;}
+  return true;
+}
+const typing=()=>{const a=document.activeElement;return a&&(view.contains(a)||document.getElementById("banner").contains(a))&&/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)&&a.type!=="checkbox";};
+function softRender(){if(typing()||rolling){pending=true;return;}render();}
+
+/* ---------- 대진표 계산 ---------- */
+function seedOrder(size){let a=[1];while(a.length<size){const n=a.length*2+1;a=a.flatMap(s=>[s,n-s]);}return a;}
+function makeSlots(n){let size=2;while(size<n)size*=2;return seedOrder(size).map(s=>s<=n?null:"BYE");}
+function resolve(t){
+  const R=Math.round(Math.log2(t.slots.length)),rounds=[],win=t.winners||{};let prev=null;
+  for(let r=0;r<R;r++){
+    const cnt=t.slots.length>>(r+1),ms=[];
+    for(let m=0;m<cnt;m++){
+      let a,b,bye=false,w=null;
+      if(r===0){a=t.slots[2*m];b=t.slots[2*m+1];}else{a=prev[2*m].w;b=prev[2*m+1].w;}
+      if(a==="BYE"||b==="BYE"){bye=true;w=a==="BYE"?b:a;if(w==="BYE")w=null;}
+      else{const s=win[r+"-"+m];if(a&&b&&(s===a||s===b))w=s;}
+      ms.push({r,m,a,b,bye,w});
+    }
+    rounds.push(ms);prev=ms;
+  }
+  return rounds;
+}
+function roundLabel(cnt){return cnt===1?"결승":cnt===2?"준결승":(cnt*2)+"강";}
+function pick(t,r,m,id){
+  t=clone(t);t.winners=t.winners||{};const k=r+"-"+m;
+  if(t.winners[k]===id)delete t.winners[k];else t.winners[k]=id;
+  const rs=resolve(t),keep={};
+  for(const ms of rs)for(const x of ms)if(!x.bye&&x.w)keep[x.r+"-"+x.m]=x.w;
+  t.winners=keep;
+  const f=rs[rs.length-1][0];
+  if(f.w){t.status="done";t.championId=f.w;}else{t.status="play";t.championId=null;}
+  put("tours",t);render();
+}
+function stats(scope){
+  const P={},get=id=>P[id]||(P[id]={id,t:0,champ:0,runner:0,w:0,l:0,vs:{}});
+  let done=0,games=0;
+  for(const t of scope==="duel"?[]:Object.values(S.tours)){
+    if(t.status==="draw"||!Array.isArray(t.slots))continue;
+    (t.players||[]).forEach(p=>get(p).t++);
+    const rs=resolve(t);
+    for(const ms of rs)for(const x of ms){
+      if(x.bye||!x.w)continue;
+      const l=x.w===x.a?x.b:x.a,W=get(x.w),L=get(l);games++;W.w++;L.l++;
+      (W.vs[l]||(W.vs[l]={w:0,l:0})).w++;(L.vs[x.w]||(L.vs[x.w]={w:0,l:0})).l++;
+    }
+    const f=rs[rs.length-1][0];
+    if(f.w){done++;get(f.w).champ++;get(f.w===f.a?f.b:f.a).runner++;}
+  }
+  let duels=0;
+  for(const d of scope==="tour"?[]:Object.values(S.duels)){
+    if(!d.a||!d.b||d.a===d.b||(d.w!==d.a&&d.w!==d.b))continue;
+    const l=d.w===d.a?d.b:d.a,W=get(d.w),L=get(l);games++;duels++;W.w++;L.l++;
+    (W.vs[l]||(W.vs[l]={w:0,l:0})).w++;(L.vs[d.w]||(L.vs[d.w]={w:0,l:0})).l++;
+  }
+  return {P,done,games,duels};
+}
+const rate=(w,l)=>w+l?Math.round(w/(w+l)*100)+"%":"-";
+
+/* ---------- 화면 ---------- */
+function route(){const x=location.hash.replace(/^#/,"");return x||"home";}
+function render(){
+  pending=false;
+  const r=route();
+  document.querySelectorAll("#nav a").forEach(a=>a.classList.toggle("on",a.dataset.r===r||(a.dataset.r==="home"&&(r==="new"||r.startsWith("t-")))));
+  const b=document.getElementById("banner");b.replaceChildren();
+  if(mode==="local")b.append(h("p",{class:"note",text:"저장소에 연결하지 못해 지금은 이 브라우저에만 저장됩니다. 인터넷 연결을 확인하고 페이지를 새로 열어 주세요."}));
+  if(mode==="db"&&!dead&&!canEdit){
+    if(authFail)b.append(h("p",{class:"note",text:"기기 인증에 실패해 보기만 가능합니다. 페이지를 새로 열어 주세요."}));
+    else if(authReady)b.append(h("div",{class:"note row"},h("span",{class:"grow",text:"지금은 보기 전용입니다. 기록을 수정하려면 가족 비밀번호를 입력하세요."}),
+      h("input",{type:"password",id:"pw",autocomplete:"off","aria-label":"가족 비밀번호",placeholder:"가족 비밀번호",onkeydown:e=>{if(e.key==="Enter")unlock();}}),
+      h("button",{class:"btn sm pri",type:"button",text:"확인",onclick:unlock})));
+  }
+  if(dead)b.append(h("p",{class:"note",text:"저장소를 읽지 못했습니다. 페이지를 새로 열어 주세요. 계속되면 Firebase 보안 규칙을 확인해야 합니다."}));
+  else if(stale)b.append(h("p",{class:"note",text:mode==="db"?"최신 기록인지 아직 확인하지 못했습니다. 연결되면 자동으로 갱신됩니다.":"저장소에 아직 연결하지 못했습니다. 연결되면 자동으로 표시됩니다."}));
+  if(mode==="loading"){view.replaceChildren(h("p",{class:"muted",text:"불러오는 중입니다."}));return;}
+  let nodes;
+  if(r==="members")nodes=vMembers();else if(r==="stats")nodes=vStats();else if(r==="new")nodes=vNew();else if(r==="duel")nodes=vDuel();else if(r==="board")nodes=vBoard();
+  else if(r.startsWith("t-"))nodes=vTour(r.slice(2));else nodes=vHome();
+  view.replaceChildren(...[nodes].flat().filter(Boolean));
+}
+
+function vHome(){
+  const tours=Object.values(S.tours).sort((a,b)=>String(b.date).localeCompare(String(a.date))||(b.createdAt||0)-(a.createdAt||0));
+  const nMem=Object.keys(S.members).length;
+  const head=h("div",{class:"row"},h("h2",{class:"grow",text:"대회 기록"}),
+    h("a",{class:"btn pri",href:"#new",text:"새 대회 만들기"}));
+  if(!tours.length){
+    return [head,h("div",{class:"card"},h("h3",{text:"아직 기록된 대회가 없습니다"}),
+      h("ol",{class:"steps"},
+        h("li",{},nMem?"가족 명단 등록 완료 ("+nMem+"명)":h("a",{href:"#members",text:"가족 명단에서 가족과 구성원을 먼저 등록합니다."})),
+        h("li",{text:"새 대회 만들기에서 이번 명절 참가자를 고릅니다."}),
+        h("li",{text:"자리를 뽑고, 이긴 사람을 눌러 결승까지 진행합니다."})))];
+  }
+  return [head,h("div",{class:"list"},tours.map(t=>h("div",{class:"card row"},h("a",{class:"tour grow",href:"#t-"+t.id},
+    h("b",{text:t.title||"이름 없는 대회"}),
+    h("span",{class:"muted",text:(t.date||"")+" · "+(t.players||[]).length+"명"}),
+    h("span",{class:"pill "+t.status,text:t.status==="done"?"완료":t.status==="play"?"진행 중":"자리 뽑기 전"}),
+    t.status==="done"&&t.championId?h("span",{class:"row",style:"gap:6px"},dot(mGroup(t.championId)),"우승 "+mName(t.championId)):null),
+    h("button",{class:"btn sm red",type:"button","aria-label":(t.title||"대회")+" 삭제",text:armed==="del-"+t.id?"한 번 더 누르면 삭제됩니다":"삭제",onclick:()=>arm("del-"+t.id,()=>{del("tours",t.id);render();})}))))];
+}
+
+function vNew(){
+  if(!draft)draft={title:guessTitle(),date:today(),sel:{}};
+  const groups=groupsSorted(),all=Object.values(S.members);
+  if(!all.length)return h("div",{class:"card"},h("h2",{text:"새 대회 만들기"}),h("p",{},"참가자를 고르려면 먼저 ",h("a",{href:"#members",text:"가족 명단"}),"에 구성원을 등록해 주세요."));
+  for(const id of Object.keys(draft.sel))if(!S.members[id])delete draft.sel[id];
+  const n=Object.keys(draft.sel).length;
+  let size=2;while(size<n)size*=2;
+  const info=n<2?"2명 이상 골라 주세요.":"참가 "+n+"명 · "+roundLabel(size/2)+"부터 시작"+(size-n?" · 부전승 "+(size-n)+"명 (자리 뽑기로 정해집니다)":"");
+  const toggle=id=>{if(draft.sel[id])delete draft.sel[id];else draft.sel[id]=1;render();};
+  const blocks=groups.map(g=>{
+    const ms=membersOf(g.id);if(!ms.length)return null;
+    const allOn=ms.every(m=>draft.sel[m.id]);
+    return h("div",{class:"list",style:"gap:8px"},
+      h("div",{class:"row"},dot(g),h("h3",{class:"grow",text:g.name}),
+        h("button",{class:"btn sm",type:"button",text:allOn?"모두 빼기":"모두 넣기",onclick:()=>{ms.forEach(m=>{if(allOn)delete draft.sel[m.id];else draft.sel[m.id]=1;});render();}})),
+      h("div",{class:"chips"},ms.map(m=>h("button",{class:"chip"+(draft.sel[m.id]?" on":""),type:"button","aria-pressed":draft.sel[m.id]?"true":"false",text:m.name,onclick:()=>toggle(m.id)}))));
+  });
+  const create=()=>{
+    const players=Object.keys(draft.sel);if(players.length<2)return;
+    const t={id:uid(),title:(draft.title||"").trim()||guessTitle(),date:draft.date||today(),players,slots:makeSlots(players.length),winners:{},status:"draw",championId:null,createdAt:Date.now()};
+    if(!put("tours",t))return;draft=null;location.hash="t-"+t.id;
+  };
+  return h("div",{class:"card list",style:"gap:16px"},
+    h("h2",{text:"새 대회 만들기"}),
+    h("div",{class:"row"},
+      h("label",{class:"f grow"},"대회 이름",h("input",{type:"text",id:"new-title",maxlength:"40",value:draft.title,oninput:e=>draft.title=e.target.value})),
+      h("label",{class:"f"},"날짜",h("input",{type:"date",id:"new-date",value:draft.date,oninput:e=>draft.date=e.target.value}))),
+    h("div",{class:"list",style:"gap:14px"},h("p",{class:"muted",style:"margin:0",text:"이번에 참가하는 사람을 눌러 고릅니다."}),blocks),
+    h("div",{class:"row"},h("p",{class:"grow",style:"margin:0;font-weight:500",text:info}),
+      h("button",{class:"btn pri",type:"button",disabled:n<2,text:"대진표 만들기",onclick:create})));
+}
+
+function plRow(id,opts){
+  opts=opts||{};
+  if(id==="BYE")return h("div",{class:"pl empty",text:"부전승 자리"});
+  if(!id)return h("div",{class:"pl empty",text:opts.empty||"대기"});
+  const g=mGroup(id);
+  const inner=[dot(g),h("span",{class:"nm"},mName(id),g?h("small",{text:g.name}):null)];
+  const cls="pl"+(opts.win?" win":"")+(opts.lose?" lose":"")+(opts.sel?" sel":"");
+  return opts.onclick?h("button",{class:cls,type:"button",onclick:opts.onclick,"aria-label":opts.label||mName(id)},inner):h("div",{class:cls},inner);
+}
+
+function vTour(id){
+  const t=S.tours[id];
+  if(!t||!Array.isArray(t.slots))return h("div",{class:"card"},h("p",{},"대회를 찾을 수 없습니다. ",h("a",{href:"#home",text:"대회 목록으로"})));
+  const rs=resolve(t),isDraw=t.status==="draw";
+  const out=[];
+  out.push(h("div",{class:"row"},h("div",{class:"grow"},h("h2",{text:t.title}),h("p",{class:"muted",style:"margin:0",text:t.date+" · "+t.players.length+"명"})),
+    h("span",{class:"pill "+t.status,text:t.status==="done"?"완료":t.status==="play"?"진행 중":"자리 뽑기"})));
+  if(t.status==="done"&&t.championId){
+    const f=rs[rs.length-1][0],ru=f.w===f.a?f.b:f.a,g=mGroup(t.championId);
+    out.push(h("div",{class:"card champ"},h("span",{class:"muted",text:"우승"}),h("strong",{},mName(t.championId)),g?h("span",{class:"row",style:"gap:6px"},dot(g),g.name):null,
+      h("span",{class:"muted",style:"margin-left:auto",text:"준우승 "+mName(ru)})));
+  }
+  if(isDraw)out.push(drawPanel(t));
+  else out.push(h("p",{class:"muted",style:"margin:0",text:"이긴 사람을 누르면 다음 라운드로 올라갑니다. 잘못 눌렀으면 같은 사람을 다시 눌러 취소합니다. 누를 때마다 자동 저장됩니다."}));
+
+  const br=h("div",{class:"bracket"});
+  rs.forEach(ms=>{
+    br.append(h("div",{class:"round"},h("h3",{text:roundLabel(ms.length)}),h("div",{class:"ms"},ms.map(x=>{
+      const rowFor=(pid,slotIdx)=>{
+        if(isDraw){
+          if(x.r!==0)return plRow(null,{empty:"대기"});
+          if(pid==="BYE")return plRow("BYE");
+          if(!pid)return plRow(null,{empty:"빈 자리"});
+          return plRow(pid,{sel:selSeat===slotIdx,label:mName(pid)+" 자리 바꾸기",onclick:()=>seatTap(t,slotIdx)});
+        }
+        if(pid==="BYE")return plRow("BYE");
+        if(!pid)return plRow(null,{empty:"대기"});
+        const can=!x.bye&&x.a&&x.b;
+        return plRow(pid,{win:x.w===pid&&!x.bye,lose:!!x.w&&x.w!==pid,label:mName(pid)+" 승리",onclick:can?()=>pick(t,x.r,x.m,pid):null});
+      };
+      return h("div",{class:"match"},rowFor(x.a,2*x.m),rowFor(x.b,2*x.m+1));
+    }))));
+  });
+  out.push(br);
+  out.push(h("div",{class:"row"},h("a",{class:"btn sm",href:"#home",text:"대회 목록"}),
+    !isDraw&&!Object.keys(t.winners||{}).length?h("button",{class:"btn sm",type:"button",text:"자리 뽑기로 돌아가기",onclick:()=>{const n=clone(t);n.status="draw";put("tours",n);render();}}):null,
+    h("button",{class:"btn sm red",type:"button",style:"margin-left:auto",text:armed==="del-"+t.id?"한 번 더 누르면 삭제됩니다":"이 대회 삭제",onclick:()=>arm("del-"+t.id,()=>{if(del("tours",t.id))location.hash="home";})})));
+  return out;
+}
+
+function seatTap(t,idx){
+  if(rolling)return;
+  if(selSeat==null){selSeat=idx;render();return;}
+  if(selSeat===idx){selSeat=null;render();return;}
+  const n=clone(t);[n.slots[selSeat],n.slots[idx]]=[n.slots[idx],n.slots[selSeat]];selSeat=null;put("tours",n);render();
+}
+function drawPanel(t){
+  const placed=new Set(t.slots.filter(s=>s&&s!=="BYE"));
+  const rest=t.players.filter(p=>!placed.has(p));
+  const seats=t.slots.map((s,i)=>s===null?i:-1).filter(i=>i>=0);
+  const box=h("div",{class:"card drawbox list",style:"gap:12px"});
+  box.append(h("h3",{text:"자리 뽑기"}));
+  const roll=h("div",{class:"roll",id:"roll","aria-live":"polite"});
+  if(rest.length){
+    roll.append(h("span",{class:"muted",style:"font-family:var(--body);font-size:15px",text:"남은 "+rest.length+"명"}));
+    box.append(roll,h("div",{class:"chips"},rest.map(p=>h("span",{class:"chip",style:"cursor:default"},dot(mGroup(p)),mName(p)))));
+    box.append(h("div",{class:"row"},
+      h("button",{class:"btn pri",type:"button",id:"draw-one",text:"한 명 뽑기",onclick:()=>drawOne(t.id)}),
+      h("button",{class:"btn",type:"button",text:"남은 인원 한 번에 뽑기",onclick:()=>drawAll(t.id)}),
+      placed.size?h("button",{class:"btn",type:"button",text:"처음부터 다시",onclick:()=>resetDraw(t.id)}):null));
+    box.append(h("p",{class:"muted",style:"margin:0",text:"뽑힌 사람은 대진표의 빈 자리에 위에서부터 들어갑니다. 부전승 자리 옆에 들어간 사람은 첫 라운드를 건너뜁니다."}));
+  }else{
+    box.append(h("p",{style:"margin:0",text:"모든 자리가 정해졌습니다. 바꾸고 싶으면 대진표에서 두 사람을 차례로 눌러 자리를 맞바꿉니다."}));
+    box.append(h("div",{class:"row"},
+      h("button",{class:"btn pri",type:"button",text:"이 대진으로 시작",onclick:()=>{const n=clone(S.tours[t.id]);n.status="play";selSeat=null;put("tours",n);render();}}),
+      h("button",{class:"btn",type:"button",text:"전부 다시 뽑기",onclick:()=>{resetDraw(t.id,true);}})));
+  }
+  return box;
+}
+function restOf(t){const placed=new Set(t.slots.filter(s=>s&&s!=="BYE"));return t.players.filter(p=>!placed.has(p));}
+function place(tid,pid){const t=clone(S.tours[tid]);const i=t.slots.indexOf(null);if(i<0)return;t.slots[i]=pid;put("tours",t);}
+function drawOne(tid){
+  if(rolling)return;const t=S.tours[tid];if(!t)return;
+  const rest=restOf(t);if(!rest.length)return;
+  const chosen=rest[Math.floor(Math.random()*rest.length)];
+  const el=document.getElementById("roll");
+  const reduce=matchMedia("(prefers-reduced-motion:reduce)").matches;
+  if(!el||reduce||rest.length===1){place(tid,chosen);render();return;}
+  rolling=true;const btn=document.getElementById("draw-one");if(btn)btn.disabled=true;
+  let n=0;const total=14;
+  const tick=()=>{
+    const p=n<total?rest[Math.floor(Math.random()*rest.length)]:chosen;
+    el.replaceChildren(dot(mGroup(p)),document.createTextNode(mName(p)));
+    if(n++<total){setTimeout(tick,60+n*8);}
+    else setTimeout(()=>{rolling=false;if(S.tours[tid])place(tid,chosen);render();},650);
+  };
+  tick();
+}
+function drawAll(tid){
+  if(rolling)return;const t=clone(S.tours[tid]);const rest=shuffle(restOf(t));
+  for(let i=0;i<t.slots.length&&rest.length;i++)if(t.slots[i]===null)t.slots[i]=rest.pop();
+  put("tours",t);render();
+}
+function resetDraw(tid,redraw){
+  if(rolling)return;const t=clone(S.tours[tid]);t.slots=makeSlots(t.players.length);t.winners={};selSeat=null;
+  put("tours",t);if(redraw)drawAll(tid);else render();
+}
+
+function vDuel(){
+  const all=Object.values(S.members);
+  const out=[h("div",{},h("h2",{text:"1:1 대결"}),h("p",{class:"muted",style:"margin:4px 0 0",text:"대회와 별개로 두 사람이 붙은 한 판을 기록합니다. 승패와 상대 전적 통계에 함께 반영되고, 우승 횟수에는 들어가지 않습니다."}))];
+  if(all.length<2){out.push(h("div",{class:"card"},h("p",{style:"margin:0"},"두 명 이상 등록되어야 합니다. ",h("a",{href:"#members",text:"가족 명단"}),"에서 먼저 등록해 주세요.")));return out;}
+  if(!duel)duel={a:"",b:"",date:today()};
+  if(!S.members[duel.a])duel.a="";if(!S.members[duel.b])duel.b="";
+  const opts=skip=>[h("option",{value:"",text:"사람 선택"}),groupsSorted().map(g=>{const ms=membersOf(g.id).filter(m=>m.id!==skip);return ms.length?h("optgroup",{label:g.name},ms.map(m=>h("option",{value:m.id,text:m.name}))):null;})];
+  const ready=duel.a&&duel.b&&duel.a!==duel.b;
+  const save=w=>{if(put("duels",{id:uid(),a:duel.a,b:duel.b,w,date:duel.date||today(),createdAt:Date.now()}))toast(mName(w)+" 승리로 기록했습니다.");render();};
+  const rnd=()=>{const two=shuffle(all).slice(0,2);duel.a=two[0].id;duel.b=two[1].id;render();};
+  const winBtn=id=>h("button",{class:"btn pri grow",type:"button",disabled:!ready,onclick:()=>save(id)},id&&ready?mName(id)+" 승":"승자 선택");
+  out.push(h("div",{class:"card list",style:"gap:14px"},
+    h("h3",{text:"새 대결 기록"}),
+    h("div",{class:"row"},
+      h("label",{class:"f grow"},"첫 번째 사람",h("select",{id:"duel-a",value:duel.a,onchange:e=>{duel.a=e.target.value;render();}},opts(duel.b))),
+      h("label",{class:"f grow"},"두 번째 사람",h("select",{id:"duel-b",value:duel.b,onchange:e=>{duel.b=e.target.value;render();}},opts(duel.a))),
+      h("label",{class:"f"},"날짜",h("input",{type:"date",id:"duel-date",value:duel.date,oninput:e=>duel.date=e.target.value}))),
+    h("div",{class:"row"},h("button",{class:"btn",type:"button",text:"두 사람 랜덤으로 뽑기",onclick:rnd})),
+    h("div",{class:"row"},winBtn(duel.a),winBtn(duel.b)),
+    h("p",{class:"muted",style:"margin:0",text:ready?"이긴 사람 버튼을 누르면 바로 저장됩니다. 같은 두 사람으로 이어서 기록할 수 있습니다.":"두 사람을 고르면 승자 버튼이 켜집니다."})));
+  const list=Object.values(S.duels).sort((x,y)=>String(y.date).localeCompare(String(x.date))||(y.createdAt||0)-(x.createdAt||0));
+  const side=(id,w)=>h("span",{class:"row",style:"gap:6px;flex-wrap:nowrap"+(w===id?";font-weight:700":";color:var(--muted)")},dot(mGroup(id)),mName(id),w===id?h("span",{class:"pill done",text:"승"}):null);
+  out.push(h("div",{class:"card list",style:"gap:0"},h("h3",{style:"margin-bottom:8px",text:"대결 기록 ("+list.length+"판)"}),
+    list.length?list.map(d=>h("div",{class:"mrow"},h("span",{class:"muted",text:d.date||""}),
+      h("span",{class:"row grow",style:"gap:8px"},side(d.a,d.w),h("span",{class:"muted",text:"대"}),side(d.b,d.w)),
+      h("button",{class:"btn sm red",type:"button",text:armed==="duel-"+d.id?"한 번 더 누르면 삭제":"삭제",onclick:()=>arm("duel-"+d.id,()=>{del("duels",d.id);render();})}))):
+    h("p",{class:"muted",style:"margin:0",text:"아직 기록된 대결이 없습니다."})));
+  return out;
+}
+
+/* ---------- 말판 ---------- */
+const ST=(()=>{const a=[],P=(id,x,y,big)=>a.push({id,x,y,big:!!big});
+  for(let i=0;i<20;i++){const sd=Math.floor(i/5),k=i%5,d=16*k;
+    P("o"+i,sd===0?90:sd===1?90-d:sd===2?10:10+d,sd===0?90-d:sd===1?10:sd===2?10+d:90,k===0);}
+  P("a1",76.7,23.3);P("a2",63.3,36.7);P("a3",36.7,63.3);P("a4",23.3,76.7);
+  P("b1",23.3,23.3);P("b2",36.7,36.7);P("b3",63.3,63.3);P("b4",76.7,76.7);P("c",50,50,true);return a;})();
+function sv(tag,attrs,...kids){const e=document.createElementNS("http://www.w3.org/2000/svg",tag);
+  for(const k in attrs||{}){const v=attrs[k];if(v==null||v===false)continue;if(k.startsWith("on"))e.addEventListener(k.slice(2),v);else if(k==="text")e.textContent=v;else e.setAttribute(k,v);}
+  for(const c of kids.flat())if(c)e.append(c);return e;}
+const board=()=>{const b=S.boards.main;return b&&b.pos&&Array.isArray(b.pos[0])&&Array.isArray(b.pos[1])&&Array.isArray(b.p)?b:null;};
+const bName=(b,i)=>mName(b.p[i]);
+const bTurn=b=>b.turn===1?1:0;
+function bSave(n,old){n.prev=old?{pos:clone(old.pos),turn:bTurn(old)}:null;bsel=null;put("boards",n);render();}
+function bMove(to){
+  const cur=board();if(!cur||!bsel)return;const b=clone(cur),pl=bsel.pl;let idx=[];
+  if(bsel.from==="w"){const i=b.pos[pl].indexOf("w");if(i>=0)idx=[i];}else b.pos[pl].forEach((x,i)=>{if(x===bsel.from)idx.push(i);});
+  if(!idx.length){bsel=null;render();return;}
+  let cap=0;
+  if(to!=="w"&&to!=="h"){const op=1-pl;b.pos[op]=b.pos[op].map(x=>x===to?(cap++,"w"):x);
+    if(cap)toast(bName(b,pl)+"의 말이 "+bName(b,op)+"의 말 "+cap+"개를 잡았습니다. 한 번 더 움직입니다.");}
+  idx.forEach(i=>b.pos[pl][i]=to);
+  b.turn=to==="w"?bTurn(cur):cap?pl:1-pl;
+  bSave(b,cur);
+}
+function bTap(id){
+  const b=board();if(!b)return;
+  const owner=[0,1].find(pl=>b.pos[pl].includes(id));
+  if(!bsel){
+    if(owner==null)return;
+    if(owner!==bTurn(b)){toast("지금은 "+bName(b,bTurn(b))+" 차례입니다.");return;}
+    bsel={pl:owner,from:id};render();return;}
+  if(bsel.from===id){bsel=null;render();return;}
+  bMove(id);
+}
+function memberOpts(skip){return [h("option",{value:"",text:"사람 선택"}),groupsSorted().map(g=>{const ms=membersOf(g.id).filter(m=>m.id!==skip);return ms.length?h("optgroup",{label:g.name},ms.map(m=>h("option",{value:m.id,text:m.name}))):null;})];}
+function vBoard(){
+  const b=board();
+  const out=[h("div",{},h("h2",{text:"말판"}),h("p",{class:"muted",style:"margin:4px 0 0",text:"윷은 실제로 던지고, 여기서는 말만 옮깁니다. 말을 누른 다음 옮길 칸을 누르세요. 누를 때마다 저장되어 같이 보는 화면에도 바로 반영됩니다."}))];
+  if(b){
+    if(bsel&&bsel.from!=="w"&&!b.pos[bsel.pl].includes(bsel.from))bsel=null;
+    if(bsel&&bsel.from==="w"&&!b.pos[bsel.pl].includes("w"))bsel=null;
+    const homeN=i=>b.pos[i].filter(x=>x==="h").length,turn=bTurn(b);
+    if(bsel&&bsel.pl!==turn)bsel=null;
+    const winner=[0,1].find(i=>homeN(i)===4);
+    if(winner!=null){
+      out.push(h("div",{class:"card champ"},h("span",{class:"muted",text:"이번 판 승리"}),h("strong",{},bName(b,winner)),
+        h("span",{class:"muted",style:"margin-left:auto",text:"말판 결과는 기록과 통계에 들어가지 않습니다."})));
+    }
+    out.push(h("div",{class:"row",style:"align-items:stretch"},[0,1].map(i=>{
+      const wait=b.pos[i].filter(x=>x==="w").length,home=homeN(i),on=wait+home;
+      const selW=bsel&&bsel.pl===i&&bsel.from==="w";
+      return h("div",{class:"card side p"+i+(winner==null&&i===turn?" now":"")},
+        h("div",{class:"row",style:"gap:6px"},dot(mGroup(b.p[i])),h("h3",{class:"grow",text:bName(b,i)}),winner==null&&i===turn?h("span",{class:"pill play",text:"차례"}):null,h("span",{class:"muted",text:"완주 "+home+"/4"})),
+        h("div",{class:"row",style:"gap:8px"},
+          wait?Array.from({length:wait},(_,k)=>h("button",{class:"mal p"+i+(selW&&k===0?" on":""),type:"button","aria-label":bName(b,i)+" 대기 말 내보내기",text:"말",
+            onclick:()=>{if(i!==turn){toast("지금은 "+bName(b,turn)+" 차례입니다.");return;}bsel=selW?null:{pl:i,from:"w"};render();}})):h("span",{class:"muted",text:"대기 중인 말 없음"})),
+        h("span",{class:"muted",text:"대기 "+wait+" · 판 위 "+(4-on)+" · 완주 "+home}));
+    })));
+    out.push(h("p",{style:"margin:0;font-weight:500","aria-live":"polite",text:bsel?bName(b,bsel.pl)+"의 "+(bsel.from==="w"?"대기 말":"말")+"을 골랐습니다. 옮길 칸을 누르세요.":winner!=null?"판이 끝났습니다.":bName(b,turn)+" 차례입니다. 움직일 말을 누르세요."}));
+    const svg=sv("svg",{class:"yut",viewBox:"0 0 100 100",role:"group","aria-label":"윷놀이 말판"},
+      sv("path",{class:"ln",d:"M90 90V10H10V90Z M90 10L10 90 M10 10L90 90"}),
+      sv("text",{class:"lbl",x:90,y:97.5,text:"출발"}));
+    for(const st of ST){
+      const cnt=[0,1].map(i=>b.pos[i].filter(x=>x===st.id).length),owner=cnt[0]?0:cnt[1]?1:null;
+      const isSel=bsel&&bsel.from===st.id;
+      const label=owner==null?"빈 칸"+(bsel?"으로 옮기기":""):bName(b,owner)+"의 말 "+cnt[owner]+"개";
+      svg.append(sv("g",{class:"st"+(st.big?" big":"")+(isSel?" sel":""),tabindex:0,role:"button","aria-label":label,
+        onclick:()=>bTap(st.id),onkeydown:e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();bTap(st.id);}}},
+        sv("circle",{cx:st.x,cy:st.y,r:7.5,fill:"transparent"}),
+        st.big?sv("circle",{class:"base",cx:st.x,cy:st.y,r:5.6}):null,
+        sv("circle",{class:"base",cx:st.x,cy:st.y,r:st.big?4.2:3.4}),
+        owner!=null?sv("circle",{class:"pc pc"+owner,cx:st.x,cy:st.y,r:st.big?4.6:4.2}):null,
+        owner!=null&&cnt[owner]>1?sv("text",{class:"cnt",x:st.x,y:st.y+.2,text:cnt[owner]}):null));
+    }
+    out.push(h("div",{class:"card"},svg));
+    const onBoard=bsel&&bsel.from!=="w";
+    out.push(h("div",{class:"row"},
+      h("button",{class:"btn pri",type:"button",disabled:!onBoard,text:"완주 처리",onclick:()=>bMove("h")}),
+      h("button",{class:"btn",type:"button",disabled:!onBoard,text:"대기로 돌려보내기",onclick:()=>bMove("w")}),
+      h("button",{class:"btn",type:"button",disabled:!bsel,text:"선택 취소",onclick:()=>{bsel=null;render();}}),
+      h("button",{class:"btn",type:"button",disabled:!b.prev,style:"margin-left:auto",text:"한 수 되돌리기",onclick:()=>{const n=clone(b),pv=b.prev;n.pos=clone(pv.pos||pv);if(pv.pos)n.turn=pv.turn===1?1:0;n.prev=null;bsel=null;put("boards",n);render();}})));
+    out.push(h("div",{class:"row"},
+      h("button",{class:"btn",type:"button",disabled:winner!=null,text:"차례 넘기기",onclick:()=>{const n=clone(b);n.turn=1-turn;bSave(n,b);}}),
+      h("button",{class:"btn red",type:"button",style:"margin-left:auto",text:armed==="cancelboard"?"한 번 더 누르면 이 판이 지워집니다":"게임 취소",onclick:()=>arm("cancelboard",()=>{bsel=null;bdraft=null;if(del("boards","main"))toast("게임을 취소했습니다.");render();})})));
+    out.push(h("p",{class:"muted",style:"margin:0",text:"오른쪽 아래 출발 칸에서 시작해 반시계 방향으로 돕니다. 한 번 옮기면 차례가 상대에게 넘어가고, 상대 말을 잡으면 한 번 더 움직입니다. 윷·모가 나와 한 번 더 던질 때나 움직일 말이 없을 때는 차례 넘기기로 맞춰 주세요. 이동 칸 수는 검사하지 않으니 나온 윷만큼 직접 옮겨 주세요."}));
+  }
+  if(Object.keys(S.members).length<2){out.push(h("div",{class:"card"},h("p",{style:"margin:0"},"말판을 쓰려면 두 명 이상 등록되어야 합니다. ",h("a",{href:"#members",text:"가족 명단"}),"에서 먼저 등록해 주세요.")));return out;}
+  if(!bdraft)bdraft={a:b?b.p[0]:"",b:b?b.p[1]:""};
+  if(!S.members[bdraft.a])bdraft.a="";if(!S.members[bdraft.b])bdraft.b="";
+  const ok=bdraft.a&&bdraft.b&&bdraft.a!==bdraft.b;
+  const begin=()=>{bsel=null;put("boards",{id:"main",p:[bdraft.a,bdraft.b],pos:{0:["w","w","w","w"],1:["w","w","w","w"]},turn:0,prev:null,saved:false,startedAt:Date.now()});render();};
+  out.push(h("div",{class:"card list",style:"gap:12px"},h("h3",{text:b?"새 판 시작":"대결할 두 사람 고르기"}),
+    h("div",{class:"row"},
+      h("label",{class:"f grow"},"파란 말",h("select",{id:"bd-a",value:bdraft.a,onchange:e=>{bdraft.a=e.target.value;render();}},memberOpts(bdraft.b))),
+      h("label",{class:"f grow"},"빨간 말",h("select",{id:"bd-b",value:bdraft.b,onchange:e=>{bdraft.b=e.target.value;render();}},memberOpts(bdraft.a)))),
+    h("div",{class:"row"},h("button",{class:"btn"+(b?"":" pri"),type:"button",disabled:!ok,
+      text:b?(armed==="newboard"?"한 번 더 누르면 지금 판이 지워집니다":"이 두 사람으로 새 판 시작"):"말판 시작",
+      onclick:()=>{if(b)arm("newboard",begin);else begin();}}))));
+  return out;
+}
+
+function vMembers(){
+  const groups=groupsSorted();
+  const used=new Set();Object.values(S.tours).forEach(t=>(t.players||[]).forEach(p=>used.add(p)));Object.values(S.duels).forEach(d=>{used.add(d.a);used.add(d.b);});
+  const addGroup=()=>{const i=document.getElementById("g-name"),v=i.value.trim();if(!v)return;
+    put("groups",{id:uid(),name:v.slice(0,20),color:COLORS[groups.length%COLORS.length],createdAt:Date.now()});render();document.getElementById("g-name").focus();};
+  const out=[h("div",{},h("h2",{text:"가족 명단"}),h("p",{class:"muted",style:"margin:4px 0 0",text:"가족(그룹)을 만들고 그 안에 사람을 등록합니다. 통계는 여기 등록한 이름을 기준으로 쌓입니다."}))];
+  groups.forEach(g=>{
+    const ms=membersOf(g.id),gk="g-"+g.id;
+    const addM=()=>{const i=document.getElementById("add-"+g.id),v=i.value.trim();if(!v)return;
+      put("members",{id:uid(),name:v.slice(0,20),groupId:g.id,createdAt:Date.now()});render();document.getElementById("add-"+g.id).focus();};
+    const card=h("div",{class:"card list",style:"gap:6px"});
+    if(editing===gk){
+      const save=()=>{const v=document.getElementById("ed-"+gk).value.trim();const c=document.getElementById("ec-"+gk).value;
+        if(v){const n=clone(g);n.name=v.slice(0,20);if(COLORS.includes(c))n.color=c;put("groups",n);}editing=null;render();};
+      card.append(h("div",{class:"row"},
+        h("input",{type:"text",id:"ed-"+gk,class:"grow",maxlength:"20",value:g.name,"aria-label":"가족 이름",onkeydown:e=>{if(e.key==="Enter")save();}}),
+        h("select",{id:"ec-"+gk,"aria-label":"색",value:g.color},COLORS.map((c,i)=>h("option",{value:c,text:["빨강","파랑","노랑","초록","보라","회색"][i]}))),
+        h("button",{class:"btn sm pri",type:"button",text:"저장",onclick:save}),
+        h("button",{class:"btn sm",type:"button",text:"취소",onclick:()=>{editing=null;render();}})));
+    }else{
+      card.append(h("div",{class:"row"},dot(g),h("h3",{class:"grow",text:g.name+" ("+ms.length+"명)"}),
+        h("button",{class:"btn sm",type:"button",text:"수정",onclick:()=>{editing=gk;render();}}),
+        !ms.length?h("button",{class:"btn sm red",type:"button",text:armed===gk?"한 번 더 누르면 삭제":"삭제",onclick:()=>arm(gk,()=>{del("groups",g.id);render();})}):null));
+    }
+    ms.forEach(m=>{
+      const mk="m-"+m.id;
+      if(editing===mk){
+        const save=()=>{const v=document.getElementById("ed-"+mk).value.trim(),gid=document.getElementById("eg-"+mk).value;
+          if(v){const n=clone(m);n.name=v.slice(0,20);if(S.groups[gid])n.groupId=gid;put("members",n);}editing=null;render();};
+        card.append(h("div",{class:"mrow"},
+          h("input",{type:"text",id:"ed-"+mk,class:"grow",maxlength:"20",value:m.name,"aria-label":"이름",onkeydown:e=>{if(e.key==="Enter")save();}}),
+          h("select",{id:"eg-"+mk,"aria-label":"소속 가족",value:m.groupId},groups.map(x=>h("option",{value:x.id,text:x.name}))),
+          h("button",{class:"btn sm pri",type:"button",text:"저장",onclick:save}),
+          h("button",{class:"btn sm",type:"button",text:"취소",onclick:()=>{editing=null;render();}})));
+      }else{
+        card.append(h("div",{class:"mrow"},h("span",{class:"grow",text:m.name}),
+          h("button",{class:"btn sm",type:"button",text:"수정",onclick:()=>{editing=mk;render();}}),
+          used.has(m.id)?h("span",{class:"muted",text:"경기 기록 있음"}):
+          h("button",{class:"btn sm red",type:"button",text:armed===mk?"한 번 더 누르면 삭제":"삭제",onclick:()=>arm(mk,()=>{del("members",m.id);render();})})));
+      }
+    });
+    card.append(h("div",{class:"mrow"},
+      h("input",{type:"text",id:"add-"+g.id,class:"grow",maxlength:"20",placeholder:"이름 입력 후 Enter","aria-label":g.name+"에 추가할 이름",onkeydown:e=>{if(e.key==="Enter")addM();}}),
+      h("button",{class:"btn sm",type:"button",text:"사람 추가",onclick:addM})));
+    out.push(card);
+  });
+  out.push(h("div",{class:"card row"},
+    h("input",{type:"text",id:"g-name",class:"grow",maxlength:"20",placeholder:"새 가족 이름 (예: 큰집, 작은집)","aria-label":"새 가족 이름",onkeydown:e=>{if(e.key==="Enter")addGroup();}}),
+    h("button",{class:"btn pri",type:"button",text:"가족 추가",onclick:addGroup})));
+  return out;
+}
+
+function vStats(){
+  const all=stats("all"),{done,games,duels}=all;
+  const sorter=(a,b)=>b.champ-a.champ||b.runner-a.runner||(b.w/(b.w+b.l||1))-(a.w/(a.w+a.l||1))||b.w-a.w;
+  const allRows=Object.values(all.P).sort(sorter);
+  if(!["all","tour","duel"].includes(statScope))statScope="all";
+  const P=statScope==="all"?all.P:stats(statScope).P;
+  const rows=Object.values(P).sort(sorter),tourCols=statScope!=="duel";
+  const out=[h("h2",{text:"통계"})];
+  if(!allRows.length){out.push(h("div",{class:"card"},h("p",{style:"margin:0",text:"대회를 시작하거나 1:1 대결을 기록하면 여기에 우승 횟수, 승률, 상대 전적이 쌓입니다."})));return out;}
+  const top=allRows[0].champ?allRows.filter(r=>r.champ===allRows[0].champ).map(r=>mName(r.id)).join(", ")+" ("+allRows[0].champ+"회)":"-";
+  out.push(h("div",{class:"tiles"},
+    h("div",{class:"card tile"},h("span",{class:"muted",text:"끝난 대회"}),h("b",{text:done+"회"})),
+    h("div",{class:"card tile"},h("span",{class:"muted",text:"치른 경기"}),h("b",{text:games+"판"}),duels?h("span",{class:"muted",text:"1:1 대결 "+duels+"판 포함"}):null),
+    h("div",{class:"card tile"},h("span",{class:"muted",text:"최다 우승"}),h("b",{text:top}))));
+  const scopes=[["all","전체 합산"],["tour","대회만"],["duel","1:1만"]];
+  out.push(h("div",{class:"row"},h("span",{class:"muted",text:"아래 기록 보기"}),h("div",{class:"chips",role:"group","aria-label":"기록 범위"},
+    scopes.map(([k,t])=>h("button",{class:"chip"+(statScope===k?" on":""),type:"button","aria-pressed":statScope===k?"true":"false",text:t,onclick:()=>{statScope=k;render();}})))));
+  if(!rows.length){out.push(h("div",{class:"card"},h("p",{style:"margin:0",text:statScope==="duel"?"아직 기록된 1:1 대결이 없습니다.":"아직 시작한 대회가 없습니다."})));return out;}
+  const scopeName=statScope==="all"?"대회 + 1:1 합산":statScope==="tour"?"대회 경기만":"1:1 대결만";
+  const table=(heads,body)=>h("div",{class:"tw"},h("table",{},h("thead",{},h("tr",{},heads.map(x=>h("th",{text:x})))),h("tbody",{},body)));
+  out.push(h("div",{class:"card list"},h("h3",{text:"개인 기록 · "+scopeName}),
+    table(["이름","가족",...(tourCols?["참가","우승","준우승"]:[]),"승","패","승률"],rows.map(r=>{const g=mGroup(r.id);
+      return h("tr",{},h("td",{},mName(r.id)),h("td",{},g?h("span",{class:"row",style:"gap:6px;justify-content:flex-end;flex-wrap:nowrap"},dot(g),g.name):"-"),
+        tourCols?[h("td",{text:r.t}),h("td",{text:r.champ}),h("td",{text:r.runner})]:null,h("td",{text:r.w}),h("td",{text:r.l}),h("td",{text:rate(r.w,r.l)}));}))));
+  const G={};
+  rows.forEach(r=>{const g=mGroup(r.id);if(!g)return;const x=G[g.id]||(G[g.id]={g,champ:0,runner:0,w:0,l:0});x.champ+=r.champ;x.runner+=r.runner;x.w+=r.w;x.l+=r.l;});
+  const grows=Object.values(G).sort((a,b)=>b.champ-a.champ||b.w-a.w);
+  if(grows.length)out.push(h("div",{class:"card list"},h("h3",{text:"가족별 기록 · "+scopeName}),
+    table(["가족",...(tourCols?["우승","준우승"]:[]),"승","패","승률"],grows.map(x=>h("tr",{},h("td",{},h("span",{class:"row",style:"gap:6px;flex-wrap:nowrap"},dot(x.g),x.g.name)),
+      tourCols?[h("td",{text:x.champ}),h("td",{text:x.runner})]:null,h("td",{text:x.w}),h("td",{text:x.l}),h("td",{text:rate(x.w,x.l)})))),
+    h("p",{class:"muted",style:"margin:0",text:"같은 가족끼리 붙은 경기도 승과 패에 각각 포함됩니다."})));
+  if(!P[h2hId])h2hId=rows[0].id;
+  const me=P[h2hId],vs=Object.entries(me.vs).sort((a,b)=>(b[1].w+b[1].l)-(a[1].w+a[1].l));
+  out.push(h("div",{class:"card list"},h("div",{class:"row"},h("h3",{class:"grow",text:"상대 전적 · "+scopeName}),
+    h("select",{id:"h2h",value:h2hId,"aria-label":"기준이 되는 사람",onchange:e=>{h2hId=e.target.value;render();}},rows.slice().sort((a,b)=>mName(a.id).localeCompare(mName(b.id),"ko")).map(r=>h("option",{value:r.id,text:mName(r.id)})))),
+    vs.length?table(["상대","승","패","승률"],vs.map(([oid,v])=>h("tr",{},h("td",{},mName(oid)),h("td",{text:v.w}),h("td",{text:v.l}),h("td",{text:rate(v.w,v.l)})))):
+      h("p",{class:"muted",style:"margin:0",text:"아직 치른 경기가 없습니다."})));
+  return out;
+}
+
+/* ---------- 시작 ---------- */
+function start(d){if(d&&d.draft)draft=d.draft;if(d&&d.duel)duel=d.duel;init();}
+window.claude?.hot?.snapshot?.(()=>({draft,duel}));
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+</script>
+</body>
+</html>
